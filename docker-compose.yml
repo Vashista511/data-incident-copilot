@@ -1,0 +1,18 @@
+services:
+  copilot:
+    build: .
+    container_name: data-incident-copilot
+    env_file:
+      - .env
+    environment:
+      - CHECKPOINT_DB_PATH=/app/data/checkpoints.sqlite
+      - AUDIT_DB_PATH=/app/data/audit_ledger.sqlite
+      - LANGGRAPH_STRICT_MSGPACK=true
+    volumes:
+      - copilot_data:/app/data
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+volumes:
+  copilot_data:
