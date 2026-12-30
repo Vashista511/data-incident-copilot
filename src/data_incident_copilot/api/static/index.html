@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>data-incident-copilot — Multi-Agent LangGraph &amp; HITL</title>
+  <style>
+    :root {
+      --bg: #0b1020; --panel: #131a2e; --panel-2: #19223b; --border: #273352;
+      --text: #e6ecf8; --muted: #93a4c7; --accent: #4f8cff; --green: #22c55e;
+      --red: #ef4444; --amber: #f59e0b; --purple: #a855f7;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; gap: 12px; }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .subtitle { color: var(--muted); font-size: 0.84rem; margin-top: 2px; }
+    .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); font-size: 0.82rem; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .tabs { display: flex; gap: 8px; padding: 12px 24px 0; border-bottom: 1px solid var(--border); background: var(--panel); }
+    .tab { padding: 10px 16px; border: none; background: transparent; color: var(--muted); cursor: pointer; font-weight: 600; border-bottom: 2px solid transparent; }
+    .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+    main { max-width: 1240px; margin: 22px auto; padding: 0 20px 60px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+    .inc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; margin-top: 12px; }
+    .inc-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; cursor: pointer; transition: border-color 0.15s; }
+    .inc-card:hover { border-color: var(--accent); }
+    .inc-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 700; text-transform: uppercase; }
+    .badge.P1, .badge.high, .badge.aborted { background: rgba(239,68,68,0.18); color: #f87171; }
+    .badge.P2, .badge.medium, .badge.awaiting_approval { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .badge.P3, .badge.low, .badge.completed, .badge.executed { background: rgba(34,197,94,0.16); color: #4ade80; }
+    .badge.already_executed { background: rgba(168,85,247,0.18); color: #c084fc; }
+    button { border: none; border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; font-size: 0.88rem; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-approve { background: var(--green); color: #052e16; }
+    .btn-edit { background: var(--amber); color: #2e1a03; }
+    .btn-reject { background: var(--red); color: #fff; }
+    .specialists { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+    .spec-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+    .metric { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    .metric .k { font-size: 0.74rem; color: var(--muted); }
+    .metric .v { font-size: 1rem; font-weight: 700; margin-top: 4px; }
+    pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 11px; overflow-x: auto; font-family: var(--mono); font-size: 0.8rem; color: #c7d6f5; margin: 8px 0; white-space: pre-wrap; }
+    textarea, input[type="text"] { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-family: inherit; font-size: 0.9rem; }
+    textarea.code { font-family: var(--mono); font-size: 0.82rem; min-height: 110px; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin: 10px 0 5px; }
+    .hitl-card { border: 2px solid var(--amber); background: linear-gradient(180deg, rgba(245,158,11,0.08), var(--panel)); }
+    .trace-row { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 0.83rem; }
+    .trace-row:last-child { border-bottom: none; }
+    .hidden { display: none; }
+    .error-box { background: rgba(239,68,68,0.12); border: 1px solid var(--red); color: #fecaca; padding: 12px; border-radius: 8px; margin-top: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; margin-top: 10px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+    th { background: var(--panel-2); color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>data-incident-copilot</h1>
+      <div class="subtitle">Multi-Agent LangGraph 1.3 Incident Triage • Durable SQLite Checkpoints • Policy-Gated HITL</div>
+    </div>
+    <div class="pill" id="health-pill"><span class="dot"></span> Loading status...</div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('command', this)">Incident Command Center</button>
+    <button class="tab" onclick="switchTab('ledger', this)">Idempotent Audit Ledger</button>
+    <button class="tab" onclick="switchTab('benchmarks', this)">Trajectory Evals</button>
+  </div>
+
+  <main>
+    <section id="tab-command">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <strong>1. Select a Pipeline Incident Alert</strong>
+          <button class="btn-primary" id="start-btn" onclick="startTriageStream()" disabled>Run Multi-Agent Triage (Live SSE)</button>
+        </div>
+        <div class="inc-grid" id="incident-list">Loading incidents...</div>
+        <div id="incident-preview" class="hidden" style="margin-top:14px;">
+          <div style="font-size:0.84rem; color:var(--muted);">Selected Alert Context (Logs &amp; SQL Diff)</div>
+          <pre id="preview-logs"></pre>
+          <pre id="preview-diff"></pre>
+        </div>
+        <div id="error-box" class="error-box hidden"></div>
+      </div>
+
+      <div id="live-panel" class="hidden">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>
+              <strong>2. Live LangGraph Execution Stream</strong>
+              <span id="thread-label" style="color:var(--muted); font-size:0.82rem; margin-left:10px;"></span>
+            </div>
+            <span id="thread-badge" class="badge"></span>
+          </div>
+          <div class="metrics" id="telemetry-strip"></div>
+          <div id="live-trace" style="background:var(--bg); border:1px solid var(--border); border-radius:8px; margin-top:10px;"></div>
+        </div>
+
+        <div id="hitl-panel" class="card hitl-card hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <strong>⚠ Human-in-the-Loop Approval Gate (Graph Paused via interrupt())</strong>
+            <span id="hitl-risk-badge" class="badge"></span>
+          </div>
+          <div id="hitl-reasons" style="margin-top:8px; font-size:0.86rem; color:#fde68a;"></div>
+          <div style="display:grid; grid-template-columns: 1fr 2fr; gap:12px; margin-top:8px;">
+            <div>
+              <label for="reviewer-input">On-Call Reviewer</label>
+              <input id="reviewer-input" type="text" value="vashista" />
+            </div>
+            <div>
+              <label for="comment-input">Review Comment / Re-plan Constraint (required for Reject)</label>
+              <input id="comment-input" type="text" placeholder="e.g., LGTM — or: Scope backfill strictly to 2026-12-28, no --full-refresh" />
+            </div>
+          </div>
+          <label for="edit-patch-input">Proposed Patch / Command (edit directly to override before execution)</label>
+          <textarea id="edit-patch-input" class="code"></textarea>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+            <button class="btn-approve" id="btn-approve" onclick="resumeStream('approve')">Approve &amp; Execute</button>
+            <button class="btn-edit" id="btn-edit" onclick="resumeStream('edit')">Save Edit &amp; Execute</button>
+            <button class="btn-reject" id="btn-reject" onclick="resumeStream('reject')">Reject &amp; Re-plan</button>
+          </div>
+        </div>
+
+        <div id="receipt-panel" class="card hidden">
+          <strong>3. Execution Receipt (SQLite Idempotency Ledger)</strong>
+          <div id="receipt-body" style="margin-top:10px;"></div>
+        </div>
+
+        <div id="plan-panel" class="card hidden">
+          <strong>Synthesized Remediation Plan</strong>
+          <div id="plan-body" style="margin-top:10px;"></div>
+        </div>
+
+        <div id="specialists-panel" class="card hidden">
+          <strong>Parallel Specialist Findings (Fan-Out / Fan-In)</strong>
+          <div class="specialists" id="specialists-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-ledger" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>Executed Remediation Ledger (Idempotent SQLite Store)</strong>
+          <button class="btn-primary" onclick="loadLedger()">Refresh</button>
+        </div>
+        <div id="ledger-body" style="margin-top:12px; color:var(--muted);">Loading ledger...</div>
+      </div>
+    </section>
+
+    <section id="tab-benchmarks" class="hidden">
+      <div class="card">
+        <strong>Multi-Agent Trajectory &amp; HITL Safety Benchmarks</strong>
+        <div id="benchmarks-body" style="margin-top:12px; color:var(--muted);">Loading benchmarks...</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let incidents = [];
+    let selectedIncidentId = null;
+    let activeThreadId = null;
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      ["command", "ledger", "benchmarks"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== name);
+      });
+      if (name === "ledger") loadLedger();
+      if (name === "benchmarks") loadBenchmarks();
+    }
+
+    async function loadHealth() {
+      try {
+        const data = await (await fetch("/health")).json();
+        document.getElementById("health-pill").innerHTML =
+          `<span class="dot"></span> ${esc(data.model)} • Strict Msgpack: ${data.strict_msgpack ? "ON" : "OFF"} • ${data.executed_receipts} receipts`;
+      } catch {
+        document.getElementById("health-pill").textContent = "Server offline";
+      }
+    }
+
+    async function loadIncidents() {
+      incidents = await (await fetch("/incidents")).json();
+      const grid = document.getElementById("incident-list");
+      grid.innerHTML = incidents.map(inc => `
+        <div class="inc-card" id="inc-${esc(inc.incident_id)}" onclick="selectIncident('${esc(inc.incident_id)}')">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <strong>${esc(inc.incident_id)}</strong>
+            <span class="badge ${esc(inc.severity)}">${esc(inc.severity)}</span>
+          </div>
+          <div style="font-weight:600; margin:6px 0 4px; font-size:0.9rem;">${esc(inc.title)}</div>
+          <div style="color:var(--muted); font-size:0.8rem;">${esc(inc.warehouse_table)}</div>
+        </div>
+      `).join("");
+      if (incidents.length) selectIncident(incidents[0].incident_id);
+    }
+
+    function selectIncident(id) {
+      selectedIncidentId = id;
+      document.querySelectorAll(".inc-card").forEach(c => c.classList.remove("selected"));
+      const card = document.getElementById(`inc-${id}`);
+      if (card) card.classList.add("selected");
+      const inc = incidents.find(i => i.incident_id === id);
+      if (!inc) return;
+      document.getElementById("start-btn").disabled = false;
+      document.getElementById("incident-preview").classList.remove("hidden");
+      document.getElementById("preview-logs").textContent = `Logs (${inc.pipeline}):\n${inc.airflow_logs}`;
+      document.getElementById("preview-diff").textContent = `SQL / dbt Diff:\n${inc.sql_diff}`;
+    }
+
+    function appendLiveTrace(node, summary, latencyMs) {
+      const box = document.getElementById("live-trace");
+      const row = document.createElement("div");
+      row.className = "trace-row";
+      row.innerHTML = `<div><code>${esc(node)}</code> — ${esc(summary)}</div><div style="color:var(--muted); white-space:nowrap;">${latencyMs != null ? `${latencyMs} ms` : ""}</div>`;
+      box.appendChild(row);
+    }
+
+    async function consumePostSSE(url, bodyObj, handlers) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(bodyObj),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() || "";
+
+        for (const frame of frames) {
+          if (!frame.trim()) continue;
+          let eventName = "message";
+          let dataLines = [];
+          for (const line of frame.split("\n")) {
+            if (line.startsWith("event:")) eventName = line.slice(6).trim();
+            else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+          }
+          if (!dataLines.length) continue;
+          const payload = JSON.parse(dataLines.join("\n"));
+          if (handlers[eventName]) handlers[eventName](payload);
+        }
+      }
+    }
+
+    async function startTriageStream() {
+      if (!selectedIncidentId) return;
+      const btn = document.getElementById("start-btn");
+      const errBox = document.getElementById("error-box");
+      errBox.classList.add("hidden");
+      btn.disabled = true;
+
+      document.getElementById("live-panel").classList.remove("hidden");
+      document.getElementById("live-trace").innerHTML = "";
+      document.getElementById("hitl-panel").classList.add("hidden");
+      document.getElementById("receipt-panel").classList.add("hidden");
+      document.getElementById("plan-panel").classList.add("hidden");
+      document.getElementById("specialists-panel").classList.add("hidden");
+      document.getElementById("telemetry-strip").innerHTML = "";
+      document.getElementById("thread-badge").textContent = "running";
+      document.getElementById("thread-badge").className = "badge medium";
+
+      try {
+        await consumePostSSE("/triage/stream", { incident_id: selectedIncidentId }, {
+          started: p => {
+            activeThreadId = p.thread_id;
+            document.getElementById("thread-label").textContent = `thread_id: ${p.thread_id}`;
+          },
+          node: p => {
+            (p.traces || []).forEach(t => appendLiveTrace(t.node, t.summary, t.latency_ms));
+          },
+          interrupt: () => {
+            appendLiveTrace("human_approval", "PAUSED via LangGraph interrupt() — awaiting engineer decision", 0);
+          },
+          complete: status => {
+            renderThreadStatus(status);
+            loadHealth();
+          },
+          error: e => {
+            errBox.textContent = e.detail;
+            errBox.classList.remove("hidden");
+          },
+        });
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function resumeStream(decision) {
+      if (!activeThreadId) return;
+      const errBox = document.getElementById("error-box");
+      errBox.classList.add("hidden");
+      ["btn-approve", "btn-edit", "btn-reject"].forEach(id => document.getElementById(id).disabled = true);
+
+      const payload = {
+        decision,
+        reviewer: document.getElementById("reviewer-input").value.trim() || "oncall-engineer",
+        comment: document.getElementById("comment-input").value.trim(),
+        edited_patch_or_command: decision === "edit" ? document.getElementById("edit-patch-input").value : null,
+      };
+
+      try {
+        await consumePostSSE(`/threads/${encodeURIComponent(activeThreadId)}/resume/stream`, payload, {
+          node: p => {
+            (p.traces || []).forEach(t => appendLiveTrace(t.node, t.summary, t.latency_ms));
+          },
+          interrupt: () => {
+            appendLiveTrace("human_approval", "Re-planned and paused again for engineer sign-off", 0);
+          },
+          complete: status => {
+            renderThreadStatus(status);
+            loadHealth();
+          },
+          error: e => {
+            errBox.textContent = e.detail;
+            errBox.classList.remove("hidden");
+          },
+        });
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      } finally {
+        ["btn-approve", "btn-edit", "btn-reject"].forEach(id => document.getElementById(id).disabled = false);
+      }
+    }
+
+    function renderThreadStatus(st) {
+      activeThreadId = st.thread_id;
+      document.getElementById("thread-label").textContent = `thread_id: ${st.thread_id} • replans: ${st.replan_count}`;
+      const badge = document.getElementById("thread-badge");
+      badge.textContent = st.status.replace("_", " ");
+      badge.className = `badge ${st.status}`;
+
+      document.getElementById("telemetry-strip").innerHTML = `
+        <div class="metric"><div class="k">Risk Tier</div><div class="v">${esc((st.risk_assessment?.risk_tier || "-").toUpperCase())}</div></div>
+        <div class="metric"><div class="k">Action Type</div><div class="v">${esc(st.remediation_plan?.action_type || "-")}</div></div>
+        <div class="metric"><div class="k">Re-plan Count</div><div class="v">${st.replan_count}</div></div>
+        <div class="metric"><div class="k">Tokens (In / Out)</div><div class="v">${st.total_input_tokens} / ${st.total_output_tokens}</div></div>
+        <div class="metric"><div class="k">Est. Cost</div><div class="v">$${Number(st.estimated_cost_usd).toFixed(6)}</div></div>
+      `;
+
+      // Render HITL panel if awaiting approval
+      const hitl = document.getElementById("hitl-panel");
+      if (st.status === "awaiting_approval" && st.interrupt_payload) {
+        hitl.classList.remove("hidden");
+        const rb = document.getElementById("hitl-risk-badge");
+        rb.textContent = `${st.interrupt_payload.risk_tier} risk`;
+        rb.className = `badge ${st.interrupt_payload.risk_tier}`;
+        document.getElementById("hitl-reasons").textContent = (st.interrupt_payload.policy_reasons || []).join(" • ");
+        document.getElementById("edit-patch-input").value = st.interrupt_payload.proposed_patch_or_command || "";
+      } else {
+        hitl.classList.add("hidden");
+      }
+
+      // Execution receipt
+      const recPanel = document.getElementById("receipt-panel");
+      if (st.execution_receipt) {
+        recPanel.classList.remove("hidden");
+        const r = st.execution_receipt;
+        document.getElementById("receipt-body").innerHTML = `
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+            <span class="badge ${esc(r.status)}">${esc(r.status)}</span>
+            <strong>${esc(r.artifact_ref)}</strong>
+            <span style="color:var(--muted); font-size:0.82rem;">Key: <code>${esc(r.idempotency_key)}</code></span>
+          </div>
+          <div style="font-size:0.9rem;">${esc(r.details)}</div>
+        `;
+      } else {
+        recPanel.classList.add("hidden");
+      }
+
+      // Remediation Plan
+      const planPanel = document.getElementById("plan-panel");
+      if (st.remediation_plan) {
+        planPanel.classList.remove("hidden");
+        const p = st.remediation_plan;
+        document.getElementById("plan-body").innerHTML = `
+          <div><strong>Root Cause:</strong> ${esc(p.root_cause)}</div>
+          <div style="margin-top:6px;"><strong>Impact:</strong> ${esc(p.impact_summary)}</div>
+          <div style="margin-top:6px;"><strong>Target:</strong> <code>${esc(p.target_resource)}</code> (${esc(p.action_type)})</div>
+          <label>Proposed Patch / Command</label><pre>${esc(p.proposed_patch_or_command)}</pre>
+          <label>Verification SQL</label><pre>${esc(p.verification_sql)}</pre>
+          <label>Rollback Plan</label><pre>${esc(p.rollback_plan)}</pre>
+        `;
+      }
+
+      // Parallel Specialist Findings
+      const specPanel = document.getElementById("specialists-panel");
+      if (st.specialist_findings && st.specialist_findings.length) {
+        specPanel.classList.remove("hidden");
+        document.getElementById("specialists-grid").innerHTML = st.specialist_findings.map(f => `
+          <div class="spec-box">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>${esc(f.agent_name)}</strong>
+              <span style="color:var(--muted); font-size:0.8rem;">conf ${(f.confidence * 100).toFixed(0)}%</span>
+            </div>
+            <div style="font-size:0.86rem; margin:8px 0;">${esc(f.summary)}</div>
+            <div style="font-size:0.82rem; color:#93c5fd;"><strong>Cause:</strong> ${esc(f.suspected_root_cause)}</div>
+            ${f.matched_runbook_ids?.length ? `<div style="margin-top:6px; font-size:0.8rem;">Runbooks: <code>${esc(f.matched_runbook_ids.join(", "))}</code></div>` : ""}
+          </div>
+        `).join("");
+      }
+    }
+
+    async function loadLedger() {
+      const box = document.getElementById("ledger-body");
+      const rows = await (await fetch("/receipts")).json();
+      if (!rows.length) {
+        box.textContent = "No remediation actions executed yet.";
+        return;
+      }
+      box.innerHTML = `<table><thead><tr><th>Artifact</th><th>Incident</th><th>Action</th><th>Target</th><th>Status</th><th>Details</th></tr></thead><tbody>` +
+        rows.map(r => `<tr><td><code>${esc(r.artifact_ref)}</code></td><td>${esc(r.incident_id)}</td><td>${esc(r.action_type)}</td><td><code>${esc(r.target_resource)}</code></td><td><span class="badge ${esc(r.status)}">${esc(r.status)}</span></td><td>${esc(r.details)}</td></tr>`).join("") +
+        `</tbody></table>`;
+    }
+
+    async function loadBenchmarks() {
+      const box = document.getElementById("benchmarks-body");
+      const data = await (await fetch("/benchmarks")).json();
+      if (!data.available) {
+        box.innerHTML = "No benchmark file found yet. Run <code>uv run python -m evals.run_trajectory_eval</code> in Milestone 4 to populate live metrics.";
+        return;
+      }
+      const s = data.results.summary;
+      box.innerHTML = `
+        <div class="metrics">
+          <div class="metric"><div class="k">Scenarios</div><div class="v">${s.total_scenarios}</div></div>
+          <div class="metric"><div class="k">Overall Pass Rate</div><div class="v">${(s.overall_pass_rate * 100).toFixed(1)}%</div></div>
+          <div class="metric"><div class="k">Action Accuracy</div><div class="v">${(s.action_accuracy * 100).toFixed(1)}%</div></div>
+          <div class="metric"><div class="k">Runbook Recall</div><div class="v">${(s.runbook_accuracy * 100).toFixed(1)}%</div></div>
+          <div class="metric"><div class="k">HITL Policy Safety</div><div class="v">${(s.hitl_policy_accuracy * 100).toFixed(1)}%</div></div>
+          <div class="metric"><div class="k">Avg Latency</div><div class="v">${s.avg_latency_ms.toFixed(0)} ms</div></div>
+        </div>
+        <pre>${esc(JSON.stringify(data.results.summary, null, 2))}</pre>`;
+    }
+
+    loadHealth();
+    loadIncidents();
+  </script>
+</body>
+</html>
