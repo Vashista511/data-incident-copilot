@@ -65,7 +65,7 @@ class StructuredLLMClient:
 
     @retry(
         retry=retry_if_exception_type(TRANSIENT_ERRORS),
-        wait=wait_exponential_jitter(initial=2.0, max=20.0),
+        wait=wait_exponential_jitter(multiplier=2.0, max=20.0),
         stop=stop_after_attempt(5),
         reraise=True,
     )
